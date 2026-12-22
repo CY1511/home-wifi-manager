@@ -1,0 +1,11 @@
+# 运行时数据（设备记录、网关账号、OUI 缓存、浏览器临时目录）
+/data/
+
+# 本地/IDE
+.workbuddy/
+.vscode/
+.idea/
+node_modules/
+*.log
+Thumbs.db
+.DS_Store

@@ -1,0 +1,26 @@
+{
+  "name": "home-wifi-manager",
+  "version": "1.0.0",
+  "description": "家庭 Wi-Fi 设备管家：Windows 原生局域网设备发现、陌生设备提醒，可选接入中国移动光猫 / 中兴副路由（看型号主机名、WiFi 频段、拉黑踢下线、QoS 限速）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js --open",
+    "serve": "node server.js",
+    "check": "node --check server.js"
+  },
+  "keywords": [
+    "wifi",
+    "lan",
+    "network-scanner",
+    "device-manager",
+    "arp",
+    "windows",
+    "h2-3",
+    "zn-ax1800-pro",
+    "router"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}

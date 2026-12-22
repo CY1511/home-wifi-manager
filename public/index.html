@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>家庭 Wi-Fi 设备管家</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#f3f5fa; --card:#ffffff; --line:#e7eaf2; --text:#151a2b; --muted:#667085; --faint:#98a2b3;
+    --primary:#4f5dff; --green:#0f9d58; --amber:#d97706; --red:#e5484d; --blue:#2563eb;
+    --radius:18px; --shadow:0 1px 2px rgba(16,24,40,.04), 0 8px 24px -12px rgba(16,24,40,.12);
+  }
+  html,body{min-height:100%}
+  body{
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    color:var(--text); background:var(--bg); -webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(900px 420px at 8% -8%, #dfe6ff 0%, rgba(223,230,255,0) 60%),
+      radial-gradient(760px 380px at 96% -4%, #dff5ec 0%, rgba(223,245,236,0) 55%);
+    background-attachment:fixed; min-height:100vh;
+  }
+  .wrap{max-width:1160px;margin:0 auto;padding:28px 22px 56px}
+
+  /* 顶栏 */
+  .top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+  .brand{display:flex;align-items:center;gap:14px;min-width:0}
+  .logo{width:48px;height:48px;border-radius:15px;flex:none;display:grid;place-items:center;color:#fff;
+    background:linear-gradient(135deg,#4f5dff,#7c5cff 55%,#22b8cf);
+    box-shadow:0 10px 24px -10px rgba(79,93,255,.65)}
+  .logo svg{width:26px;height:26px}
+  h1{font-size:22px;font-weight:700;letter-spacing:.2px;line-height:1.25}
+  .sub{font-size:12.5px;color:var(--muted);margin-top:4px;word-break:break-all}
+  .top-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+  .btn{height:38px;padding:0 15px;border-radius:11px;border:1px solid var(--line);background:#fff;
+    font:inherit;font-size:13.5px;font-weight:600;color:var(--text);cursor:pointer;
+    display:inline-flex;align-items:center;gap:8px;transition:.18s;box-shadow:0 1px 2px rgba(16,24,40,.04);white-space:nowrap}
+  .btn:hover{border-color:#cfd6e6;transform:translateY(-1px)}
+  .btn.primary{background:linear-gradient(135deg,#4f5dff,#6c63ff);color:#fff;border:none;
+    box-shadow:0 10px 20px -10px rgba(79,93,255,.7);height:40px;padding:0 18px}
+  .btn.primary:hover{filter:brightness(1.05)}
+  .btn:disabled{opacity:.75;cursor:default;transform:none;filter:none}
+  .btn svg{width:15px;height:15px}
+  .btn.sm{height:32px;padding:0 12px;font-size:12.5px;border-radius:9px}
+  .spin{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .auto{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;
+    user-select:none;padding:9px 12px;background:#fff;border:1px solid var(--line);border-radius:11px;font-weight:500}
+  .auto input{display:none}
+  .auto .sw{width:34px;height:20px;border-radius:20px;background:#d5dbe8;position:relative;transition:.2s;flex:none}
+  .auto .sw::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;
+    box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.2s}
+  .auto input:checked + .sw{background:var(--primary)}
+  .auto input:checked + .sw::after{left:16px}
+
+  /* 新设备横幅 */
+  .banner{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;margin-bottom:16px;
+    background:linear-gradient(135deg,#fff8e8,#fff1d6);border:1px solid #f3d18a;color:#8a5300;font-size:13px;animation:pop .3s ease}
+  .banner .b-ico{width:34px;height:34px;border-radius:10px;background:#ffe3a8;color:#b45309;display:grid;place-items:center;flex:none}
+  .banner .b-ico svg{width:18px;height:18px}
+  .banner .grow{flex:1;min-width:0;line-height:1.45}
+  .banner .grow b{font-size:14px;display:block}
+  .banner .grow span{color:#9a6212}
+  .banner .btn{border-color:#edc271;background:#fffdf7;color:#8a5300}
+  @keyframes pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+
+  /* 统计 */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;
+    box-shadow:var(--shadow);display:flex;align-items:center;gap:12px;min-width:0}
+  .stat .ico{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:none}
+  .stat .ico svg{width:19px;height:19px}
+  .stat .num{font-size:22px;font-weight:750;line-height:1.1;font-variant-numeric:tabular-nums}
+  .stat .lbl{font-size:12px;color:var(--muted);margin-top:3px}
+  .stat.online .ico{background:#e5f7ee;color:#0f9a55}
+  .stat.trust .ico{background:#e8edff;color:#4353e8}
+  .stat.unknown .ico{background:#fdeccb;color:#c2740a}
+  .stat.blocked .ico{background:#fde8e8;color:#c03030}
+  .stat.total .ico{background:#eef1f7;color:#5b6678}
+  .stat.unknown.hot{border-color:#f0c76a;background:linear-gradient(180deg,#fffdf5,#fff)}
+  .stat.blocked.hot{border-color:#f3c2c4;background:linear-gradient(180deg,#fff8f8,#fff)}
+
+  /* 工具栏 */
+  .toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .tabs{display:flex;gap:3px;background:#e8ecf6;padding:4px;border-radius:13px;flex-wrap:wrap}
+  .tab{border:none;background:transparent;font:inherit;font-size:13px;font-weight:600;color:var(--muted);
+    padding:7px 12px;border-radius:10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;transition:.15s;white-space:nowrap}
+  .tab em{font-style:normal;font-size:11.5px;background:rgba(16,24,40,.07);padding:1px 6px;border-radius:20px;font-variant-numeric:tabular-nums}
+  .tab:hover{color:var(--text)}
+  .tab.on{background:#fff;color:var(--text);box-shadow:0 1px 3px rgba(16,24,40,.14)}
+  .tab.on em{background:#eef0ff;color:var(--primary)}
+  .tab.unknown.on em{background:#fef1d6;color:#b45309}
+  .search{position:relative}
+  .search input{height:38px;width:260px;border-radius:11px;border:1px solid var(--line);background:#fff;
+    padding:0 12px 0 34px;font:inherit;font-size:13px;color:var(--text);outline:none;transition:.15s}
+  .search input:focus{border-color:#b9c2ff;box-shadow:0 0 0 3px rgba(79,93,255,.12)}
+  .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--faint);pointer-events:none}
+
+  /* 设备卡片 */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(302px,1fr));gap:14px;align-items:stretch}
+  .dev{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:15px 16px 11px;
+    box-shadow:var(--shadow);transition:transform .18s,box-shadow .18s;position:relative;overflow:hidden;min-width:0;
+    display:flex;flex-direction:column}
+  .dev:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(16,24,40,.04), 0 16px 32px -16px rgba(16,24,40,.22)}
+  .dev.unknown{border-color:#f0c76a;background:linear-gradient(180deg,#fffdf6 0%,#fff 55%)}
+  .dev.unknown::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;
+    background:linear-gradient(180deg,#fbbf24,#f59e0b)}
+  .dev.blocked{border-color:#f3c2c4;background:linear-gradient(180deg,#fff8f8 0%,#fff 55%)}
+  .dev.blocked::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;
+    background:linear-gradient(180deg,#f87171,#dc2626)}
+  .dev.blocked .avatar{filter:grayscale(.35)}
+  .dev.off{background:#fbfcfe}
+  .dev.off .avatar{filter:grayscale(.45);opacity:.85}
+  .dev.ignored{opacity:.72}
+  .dev-head{display:flex;align-items:flex-start;gap:11px}
+  .avatar{width:42px;height:42px;border-radius:13px;flex:none;display:grid;place-items:center;
+    background:color-mix(in srgb, var(--c) 13%, #fff);color:var(--c)}
+  .avatar svg{width:21px;height:21px}
+  .dev-id{flex:1;min-width:0}
+  .dev-name-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:22px}
+  .dev-name{font-size:15px;font-weight:650;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    max-width:100%;cursor:text}
+  .dev-vendor{font-size:12px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .name-input{font:inherit;font-size:14px;font-weight:650;border:1.5px solid #b9c2ff;border-radius:8px;
+    padding:3px 8px;outline:none;width:100%;max-width:190px;box-shadow:0 0 0 3px rgba(79,93,255,.12);background:#fff;color:var(--text)}
+  .tag{font-size:11px;font-weight:600;padding:1px 7px;border-radius:20px;line-height:1.6;white-space:nowrap}
+  .tag.blue{background:#e8edff;color:#3f4cd8}
+  .tag.green{background:#e2f6ec;color:#0b7a4b}
+  .tag.amber{background:#fdecca;color:#b45309}
+  .tag.red{background:#fde8e8;color:#b42318}
+  .tag.grey{background:#eef1f7;color:#5b6678}
+  .state{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:3px 9px;
+    border-radius:20px;flex:none;margin-left:auto}
+  .state i{width:7px;height:7px;border-radius:50%;flex:none}
+  .state.on{background:#e7f7ee;color:#0f8a4d}
+  .state.on i{background:#12b76a;box-shadow:0 0 0 3px rgba(18,183,106,.18)}
+  .state.off{background:#f0f2f7;color:#7a8496}
+  .state.off i{background:#aab3c2}
+  .kv-row{display:flex;gap:8px;margin-top:12px;margin-bottom:11px}
+  .kv{flex:1;min-width:0;background:#f6f7fb;border-radius:10px;padding:6px 10px 7px}
+  .kv .k{display:block;font-size:10px;color:var(--faint);letter-spacing:.5px;margin-bottom:1px;font-weight:600}
+  .kv code{font-family:"Cascadia Mono",Consolas,"SF Mono",monospace;font-size:12.5px;color:#2b3245;white-space:nowrap}
+  .dev-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;
+    padding-top:10px;border-top:1px dashed var(--line);flex-wrap:wrap}
+  .seen{font-size:11.5px;color:var(--faint);white-space:nowrap}
+  .acts{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+  .chip{height:28px;padding:0 9px;border-radius:8px;border:1px solid var(--line);background:#fff;font:inherit;
+    font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:4px;transition:.15s;white-space:nowrap}
+  .chip svg{width:13.5px;height:13.5px}
+  .chip:hover{border-color:#cfd6e6;color:var(--text);background:#fafbff}
+  .chip.icon{padding:0 7px}
+  .chip.on{background:#e9f8f0;border-color:#bfe9d3;color:#0b7a4b}
+  .chip.on:hover{color:#0b7a4b;background:#e0f5e9}
+  .chip.warm{background:linear-gradient(135deg,#ffa62b,#f59e0b);border:none;color:#fff;padding:0 11px;
+    box-shadow:0 6px 14px -8px rgba(245,158,11,.85)}
+  .chip.warm:hover{filter:brightness(1.04);color:#fff;background:linear-gradient(135deg,#ffa62b,#f59e0b)}
+  .chip.danger:hover{color:var(--red);border-color:#f3c2c4;background:#fff5f5}
+  .chip.bad{background:#fde8e8;border-color:#f3c2c4;color:#b42318}
+  .chip.bad:hover{background:#fbd9d9;border-color:#eeb4b6;color:#9e1c1c}
+  .chip.lock{color:#8a94a6;background:#f7f8fb}
+  .chip.lock:hover{color:#5b6678;background:#f1f3f8}
+  .wifi-meta{font-size:11.5px;color:#6b7a90;margin:-5px 0 10px;display:flex;align-items:center;gap:5px}
+  .wifi-meta::before{content:"";width:6px;height:6px;border-radius:50%;background:#34c38f;flex:none}
+
+  .empty{grid-column:1/-1;text-align:center;padding:52px 20px;background:#fff;border:1px dashed #d5dbe8;
+    border-radius:var(--radius);color:var(--muted);font-size:13.5px}
+  .empty b{display:block;font-size:15px;color:var(--text);margin-bottom:5px}
+
+  /* 动态 */
+  .feed-wrap{margin-top:24px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);
+    padding:15px 18px 10px;box-shadow:var(--shadow)}
+  .feed-wrap h2{font-size:14px;font-weight:700;margin-bottom:6px}
+  .ev{display:flex;align-items:center;gap:9px;padding:7px 0;font-size:13px;border-top:1px solid #f3f5fa}
+  .ev:first-child{border-top:none}
+  .ev .dot{width:7px;height:7px;border-radius:50%;flex:none}
+  .dot.amber{background:#f59e0b}.dot.green{background:#12b76a}.dot.grey{background:#aab3c2}
+  .ev .ev-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3a4256}
+  .ev .ev-txt b{font-weight:650;color:var(--text)}
+  .ev time{font-size:11.5px;color:var(--faint);flex:none}
+  .feed-empty{font-size:13px;color:var(--faint);padding:6px 0 10px}
+
+  /* 光猫联动面板 */
+  .router-box{margin-top:24px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:0 18px}
+  .router-box summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:9px;padding:14px 0;font-size:14px;font-weight:700;flex-wrap:wrap}
+  .router-box summary::-webkit-details-marker{display:none}
+  .router-box summary::after{content:"展开设置 ▾";margin-left:auto;font-size:12px;font-weight:500;color:var(--faint)}
+  .router-box[open] summary::after{content:"收起 ▴"}
+  .rb-hint{font-size:12px;font-weight:500;color:var(--muted)}
+  .rb-body{padding:2px 0 16px;border-top:1px dashed var(--line)}
+  .rb-note{font-size:12.5px;color:var(--muted);margin:12px 0;line-height:1.65}
+  .rb-form{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  .rb-form label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted);font-weight:600}
+  .rb-form input{height:36px;width:172px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;font-size:13px;font-weight:400;outline:none;color:var(--text);background:#fff}
+  .rb-form input:focus{border-color:#b9c2ff;box-shadow:0 0 0 3px rgba(79,93,255,.12)}
+  .rb-tip{font-size:11.5px;color:var(--faint);margin-top:10px;line-height:1.75}
+  .rb-tip code{font-family:Consolas,monospace;background:#eef1f7;padding:1px 5px;border-radius:5px;color:#5b6678}
+  .rb-gw{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fafbfe}
+  .rb-gw-title{font-size:13px;font-weight:700;margin-bottom:9px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+  .rb-gw-desc{font-size:11.5px;font-weight:500;color:var(--muted)}
+
+  /* 限速弹窗 */
+  .hidden{display:none !important}
+  .modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
+  .modal{background:#fff;border-radius:18px;padding:20px 20px 16px;width:min(430px,94vw);box-shadow:0 30px 60px -20px rgba(0,0,0,.35);animation:pop .18s ease}
+  .modal h3{font-size:16px;font-weight:700;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .modal-sub{font-size:12.5px;color:var(--muted);margin-bottom:14px;line-height:1.6}
+  .modal-row{display:flex;gap:10px}
+  .modal-row label{flex:1;display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted);font-weight:600}
+  .modal-row input{height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;font-size:13.5px;font-weight:500;outline:none;color:var(--text);width:100%;background:#fff}
+  .modal-row input:focus{border-color:#b9c2ff;box-shadow:0 0 0 3px rgba(79,93,255,.12)}
+  .modal-hint{font-size:11.5px;color:var(--faint);margin-top:9px;line-height:1.6}
+  .modal-acts{display:flex;align-items:center;gap:8px;margin-top:14px}
+
+  .foot{margin-top:22px;text-align:center;font-size:11.5px;color:var(--faint);line-height:1.8}
+  .foot code{font-family:Consolas,monospace;background:#eef1f7;padding:1px 5px;border-radius:5px;color:#5b6678}
+
+  #toasts{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);display:flex;flex-direction:column;
+    gap:8px;align-items:center;z-index:50;pointer-events:none;width:max-content;max-width:88vw}
+  .toast{background:#1b2132;color:#fff;font-size:13px;padding:9px 16px;border-radius:11px;
+    box-shadow:0 12px 30px -10px rgba(0,0,0,.45);animation:pop .22s ease;opacity:.96;text-align:center}
+
+  @media (max-width:820px){
+    .wrap{padding:20px 14px 44px}
+    h1{font-size:19px}
+  }
+  @media (max-width:520px){
+    .search{flex:1;min-width:150px}
+    .search input{width:100%}
+    .grid{grid-template-columns:1fr}
+    .logo{width:42px;height:42px}
+    .banner{flex-wrap:wrap}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" id="logo"></div>
+      <div>
+        <h1>家庭 Wi-Fi 设备管家</h1>
+        <p class="sub" id="metaLine">正在读取…</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <label class="auto" title="开启后每 60 秒自动扫描一次局域网"><span>自动扫描</span><input type="checkbox" id="autoToggle"><i class="sw"></i></label>
+      <button class="btn primary" id="scanBtn"></button>
+    </div>
+  </header>
+
+  <section id="banner"></section>
+  <section class="stats" id="stats"></section>
+
+  <section class="toolbar">
+    <div class="tabs" id="tabs"></div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+      <input id="search" placeholder="搜索名称 / 厂商 / IP / MAC" autocomplete="off" spellcheck="false">
+    </div>
+  </section>
+
+  <main id="grid" class="grid"><div class="empty"><b>正在读取局域网…</b>第一次扫描大约需要 5–8 秒</div></main>
+
+  <details class="router-box" id="routerBox">
+    <summary>
+      <span>网关联动</span>
+      <span class="tag grey" id="routerBadge">读取中</span>
+      <span class="tag grey" id="zteBadge">读取中</span>
+      <span class="rb-hint">看型号 · 看频段 · 拉黑 / 踢下线 · 限速</span>
+    </summary>
+    <div class="rb-body">
+      <p class="rb-note" id="routerNote">正在读取网关联动状态…</p>
+      <div class="rb-gw">
+        <div class="rb-gw-title">光猫 · H2-3 <span class="rb-gw-desc">主机名/型号 · 信号强度 · 光猫侧 MAC 黑名单</span></div>
+        <div class="rb-form">
+          <label>地址<input id="rHost" placeholder="192.168.1.1" autocomplete="off" spellcheck="false"></label>
+          <label>账号<input id="rUser" placeholder="user" autocomplete="off" spellcheck="false"></label>
+          <label>密码<input id="rPass" type="password" placeholder="光猫后台密码" autocomplete="new-password"></label>
+        </div>
+      </div>
+      <div class="rb-gw">
+        <div class="rb-gw-title">副路由 · ZN-AX1800 Pro <span class="rb-gw-desc">WiFi 频段 · 拉黑 / 踢下线 · 限速（QoS）</span></div>
+        <div class="rb-form">
+          <label>地址<input id="zHost" placeholder="192.168.10.1" autocomplete="off" spellcheck="false"></label>
+          <label>账号<input id="zUser" placeholder="user" autocomplete="off" spellcheck="false"></label>
+          <label>密码<input id="zPass" type="password" placeholder="副路由配置密码" autocomplete="new-password"></label>
+          <button class="btn primary sm" id="rSave" type="button">保存并连接</button>
+        </div>
+      </div>
+      <p class="rb-tip">账号密码只存本机 <code>data/router.json</code>，不会上传。“拉黑”会同时写入两台网关的黑名单——不管设备连在光猫还是副路由，都会被踢下线且重连被拒；限速走副路由 QoS（上行/下行 Mbps，0 = 不限，最小 0.1）。注意：本工具与两台网关后台网页同时登录可能互相挤下线；密码错 3 次会被各网关锁定 1 分钟。</p>
+    </div>
+  </details>
+
+  <section class="feed-wrap">
+    <h2>最近动态</h2>
+    <div id="feed"><div class="feed-empty">加载中…</div></div>
+  </section>
+
+  <footer class="foot">
+    仅监听本机 <code>127.0.0.1</code>，数据保存在 <code>data/devices.json</code>，不会上传到任何地方<br>
+    陌生设备先确认是什么再决定「信任」还是「忽略」
+  </footer>
+</div>
+<div id="toasts"></div>
+
+<div class="modal-mask hidden" id="limitModal">
+  <div class="modal">
+    <h3 id="limitTitle">限速</h3>
+    <p class="modal-sub" id="limitSub">通过副路由 ZN-AX1800 Pro 的 QoS 限制上网速度（0 = 不限）</p>
+    <div class="modal-row">
+      <label>上行（Mbps）<input id="limitUp" type="number" min="0" max="1000" step="0.1" placeholder="0 = 不限"></label>
+      <label>下行（Mbps）<input id="limitDown" type="number" min="0" max="1000" step="0.1" placeholder="0 = 不限"></label>
+    </div>
+    <p class="modal-hint">最小 0.1 Mbps（100 kbps）；留空或 0 = 该方向不限速</p>
+    <div class="modal-acts">
+      <button class="btn sm" id="limitClear" type="button">解除限速</button>
+      <span style="flex:1"></span>
+      <button class="btn sm" id="limitCancel" type="button">取消</button>
+      <button class="btn primary sm" id="limitSave" type="button">保存限速</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- 图标 ----------
+  const svg = (inner) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
+  const ICON = {
+    wifi: svg('<path d="M2.5 9.2a14.5 14.5 0 0 1 19 0"/><path d="M5.6 12.6a10 10 0 0 1 12.8 0"/><path d="M8.7 16a5.6 5.6 0 0 1 6.6 0"/><circle cx="12" cy="19.2" r="1.1" fill="currentColor" stroke="none"/>'),
+    refresh: svg('<path d="M20 11a8 8 0 0 0-14.3-4.2L4 8.5"/><path d="M4 4.5v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.2L20 15.5"/><path d="M20 19.5v-4h-4"/>'),
+    refreshSpin: '<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.2L4 8.5"/><path d="M4 4.5v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.2L20 15.5"/><path d="M20 19.5v-4h-4"/></svg>',
+    alert: svg('<path d="M12 3.5 2.8 19.5h18.4L12 3.5Z"/><path d="M12 10v4M12 16.8h.01"/>'),
+    shield: svg('<path d="M12 3 5 6v5.5c0 4.3 2.9 7.4 7 9.5 4.1-2.1 7-5.2 7-9.5V6l-7-3Z"/><path d="m9 12 2.2 2.2L15 10.4"/>'),
+    shieldOff: svg('<path d="M12 3 5 6v5.5c0 4.3 2.9 7.4 7 9.5 4.1-2.1 7-5.2 7-9.5V6l-7-3Z"/>'),
+    eye: svg('<path d="M2 12c1.5-3.4 5-7 10-7s8.5 3.6 10 7c-1.5 3.4-5 7-10 7s-8.5-3.6-10-7Z"/><circle cx="12" cy="12" r="3"/>'),
+    eyeOff: svg('<path d="m3 3 18 18"/><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c5 0 8.5 3.6 10 7a12.4 12.4 0 0 1-3.1 4.2M6.6 6.7A12.3 12.3 0 0 0 2 12c1.5 3.4 5 7 10 7 1.5 0 2.9-.3 4.1-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
+    pencil: svg('<path d="M4 20h4l11-11-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>'),
+    trash: svg('<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l.9 12a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4L17.5 7"/><path d="M10 11v5.5M14 11v5.5"/>'),
+    box: svg('<path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5z"/><path d="M4 8.5 12 13l8-4.5M12 13v7"/>'),
+    ban: svg('<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>'),
+    lock: svg('<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>'),
+    phone: svg('<rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.8 18.4h2.4"/>'),
+    laptop: svg('<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M2 19.5h20"/>'),
+    tv: svg('<rect x="2.5" y="4.5" width="19" height="12.5" rx="2"/><path d="M8 20.5h8"/><path d="M12 17v3.5"/>'),
+    chip: svg('<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9.5 2.5v3M14.5 2.5v3M9.5 18.5v3M14.5 18.5v3M2.5 9.5h3M2.5 14.5h3M18.5 9.5h3M18.5 14.5h3"/>'),
+    router: svg('<rect x="3" y="13" width="18" height="7.5" rx="2.2"/><path d="M6.8 16.8h.02M10.8 16.8h.02"/><path d="M7.8 9.8a6 6 0 0 1 8.4 0"/><path d="M10.1 6.9a3.6 3.6 0 0 1 3.8 0"/>'),
+    game: svg('<path d="M7.5 8.5h9a4.5 4.5 0 0 1 4.4 5.4l-.5 2.3a2.4 2.4 0 0 1-4.2 1L14.5 15h-5l-1.7 2.2a2.4 2.4 0 0 1-4.2-1l-.5-2.3a4.5 4.5 0 0 1 4.4-5.4Z"/><path d="M8 11v2M7 12h2M15.5 11.5h.01M17.5 13.5h.01"/>'),
+    nas: svg('<rect x="3.5" y="4" width="17" height="7" rx="2"/><rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M16.5 7.5h.01M16.5 16.5h.01"/>'),
+  };
+  const TYPES = {
+    phone:    { label: '手机 / 平板', color: '#5b6cff', icon: ICON.phone },
+    computer: { label: '电脑',        color: '#0ea5e9', icon: ICON.laptop },
+    tv:       { label: '电视 / 盒子', color: '#8b5cf6', icon: ICON.tv },
+    iot:      { label: '智能家居',    color: '#f59e0b', icon: ICON.chip },
+    router:   { label: '路由器 / 光猫', color: '#10b981', icon: ICON.router },
+    console:  { label: '游戏机',      color: '#ef4444', icon: ICON.game },
+    nas:      { label: 'NAS',         color: '#0891b2', icon: ICON.nas },
+    other:    { label: '其他设备',    color: '#64748b', icon: ICON.box },
+  };
+
+  // ---------- 小工具 ----------
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const rel = (ts) => {
+    if (!ts) return '—';
+    const s = Math.round((Date.now() - ts) / 1000);
+    if (s < 10) return '刚刚';
+    if (s < 60) return s + ' 秒前';
+    const m = Math.floor(s / 60);
+    if (m < 60) return m + ' 分钟前';
+    const h = Math.floor(m / 60);
+    if (h < 24) return h + ' 小时前';
+    const d = Math.floor(h / 24);
+    if (d < 30) return d + ' 天前';
+    return new Date(ts).toLocaleDateString('zh-CN');
+  };
+  const clock = (ts) => new Date(ts).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' });
+  const ipVal = (d) => { const p = String(d.ip || '').split('.').map(Number); return p.length === 4 && p.every((n) => Number.isFinite(n)) ? (((p[0] << 24) + (p[1] << 16) + (p[2] << 8) + p[3]) >>> 0) : 0; };
+  const fmtKbps = (v) => { if (!v) return '0'; return v % 1000 === 0 ? (v / 1000) + 'M' : v + 'k'; };
+  function toast(msg) {
+    const box = $('#toasts');
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(() => { el.style.transition = 'opacity .25s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 280); }, 2400);
+  }
+
+  // ---------- 视图状态 ----------
+  const view = { data: null, sig: '', filter: 'all', q: '', editing: null, errShown: false };
+  const dev = (mac) => (view.data && view.data.devices || []).find((d) => d.mac === mac);
+
+  function counts() {
+    const ds = (view.data && view.data.devices) || [];
+    const ok = ds.filter((d) => !d.ignored);
+    return {
+      all: ok.length,
+      online: ok.filter((d) => d.online).length,
+      unknown: ok.filter((d) => !d.trusted && !d.isSelf && !d.blocked).length,
+      blocked: ok.filter((d) => d.blocked).length,
+      offline: ok.filter((d) => !d.online).length,
+      ignored: ds.filter((d) => d.ignored).length,
+      trusted: ok.filter((d) => d.trusted).length,
+      newDevs: ok.filter((d) => d.isNew && !d.trusted).length,
+    };
+  }
+  function listFor(filter) {
+    const ds = ((view.data && view.data.devices) || []).filter((d) => (filter === 'ignored' ? d.ignored : !d.ignored));
+    const q = view.q.trim().toLowerCase();
+    return ds.filter((d) => {
+      if (filter === 'online' && !d.online) return false;
+      if (filter === 'offline' && d.online) return false;
+      if (filter === 'unknown' && (d.trusted || d.isSelf || d.blocked)) return false;
+      if (q) {
+        const hay = [d.name, d.vendor, d.ip, d.mac, TYPES[d.type] ? TYPES[d.type].label : ''].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).sort((a, b) => {
+      const an = (!a.trusted && a.isNew) ? 0 : 1, bn = (!b.trusted && b.isNew) ? 0 : 1;
+      if (an !== bn) return an - bn;
+      if (a.isSelf !== b.isSelf) return a.isSelf ? -1 : 1;
+      if (a.online !== b.online) return a.online ? -1 : 1;
+      return ipVal(a) - ipVal(b);
+    });
+  }
+
+  // ---------- 渲染 ----------
+  function renderChrome() {
+    const d = view.data;
+    if (!d) return;
+    const m = d.meta || {};
+    const scanning = !!d.scanning;
+
+    // 标题下方状态行
+    const parts = [];
+    if (m.subnet) parts.push('局域网 ' + m.subnet + (m.iface ? '（' + m.iface + '）' : ''));
+    if (m.gateway) parts.push('网关 ' + m.gateway);
+    if (m.lastScan) parts.push('上次扫描 ' + clock(m.lastScan) + '（' + (m.scanMs / 1000).toFixed(1) + ' 秒）');
+    $('#metaLine').textContent = scanning ? '正在扫描局域网…' : (m.error ? '扫描出错：' + m.error : (parts.join(' · ') || '等待首次扫描'));
+
+    // 自动扫描开关 / 扫描按钮
+    const tg = $('#autoToggle');
+    if (document.activeElement !== tg) tg.checked = !!(d.settings && d.settings.autoScan);
+    const btn = $('#scanBtn');
+    btn.disabled = scanning;
+    btn.innerHTML = scanning ? ICON.refreshSpin + '<span>扫描中…</span>' : ICON.refresh + '<span>立即扫描</span>';
+
+    // 统计
+    const c = counts();
+    $('#stats').innerHTML = [
+      { cls: 'online', ico: ICON.wifi, num: c.online, lbl: '在线设备' },
+      { cls: 'trust', ico: ICON.shield, num: c.trusted, lbl: '已信任' },
+      { cls: 'unknown' + (c.unknown ? ' hot' : ''), ico: ICON.alert, num: c.unknown, lbl: '陌生设备' },
+      { cls: 'blocked' + (c.blocked ? ' hot' : ''), ico: ICON.ban, num: c.blocked, lbl: '已拉黑' },
+      { cls: 'total', ico: ICON.box, num: c.all, lbl: '历史设备' },
+    ].map((s) => `<div class="stat ${s.cls}"><div class="ico">${s.ico}</div><div><div class="num">${s.num}</div><div class="lbl">${s.lbl}</div></div></div>`).join('');
+
+    // 新设备横幅
+    const bn = $('#banner');
+    if (c.newDevs > 0) {
+      bn.innerHTML = `<div class="banner"><div class="b-ico">${ICON.alert}</div>
+        <div class="grow"><b>发现 ${c.newDevs} 台新设备接入网络</b><span>先确认是不是你家的设备，再决定「信任」还是「忽略」</span></div>
+        <button class="btn sm" id="showNewBtn">只看新设备</button></div>`;
+    } else {
+      bn.innerHTML = '';
+    }
+
+    // 过滤标签
+    const tabs = [['all', '全部', c.all], ['online', '在线', c.online], ['unknown', '陌生', c.unknown], ['offline', '离线', c.offline], ['ignored', '已忽略', c.ignored]];
+    $('#tabs').innerHTML = tabs.map(([k, label, n]) =>
+      `<button class="tab ${k} ${view.filter === k ? 'on' : ''}" data-tab="${k}">${label}<em>${n}</em></button>`).join('');
+
+    renderRouterPanel();
+  }
+
+  function renderRouterPanel() {
+    const d = view.data;
+    if (!d) return;
+    const r = (d.meta && d.meta.router) || {};
+    const z = (d.meta && d.meta.zte) || {};
+    const badge = $('#routerBadge'), zb = $('#zteBadge'), note = $('#routerNote');
+    if (!badge || !note) return;
+    if (r.ok) { badge.className = 'tag green'; badge.textContent = '光猫 · ' + (r.role === 'telecomadmin' ? '超管' : '普通账号'); }
+    else if (r.error) { badge.className = 'tag red'; badge.textContent = '光猫 · 连接失败'; }
+    else { badge.className = 'tag amber'; badge.textContent = '光猫 · 未配置'; }
+    if (z.ok) { zb.className = 'tag green'; zb.textContent = '副路由 · 已联动'; }
+    else if (z.error) { zb.className = 'tag red'; zb.textContent = '副路由 · 连接失败'; }
+    else { zb.className = 'tag amber'; zb.textContent = '副路由 · 未配置'; }
+    const lines = [];
+    if (r.ok) lines.push('光猫 ' + (r.host || '') + '（' + (r.model || 'H2-3') + '，' + (r.role === 'telecomadmin' ? '超管' : '普通账号') + '）：主机名/型号、WiFi 信号、MAC 黑名单可用' + (r.role === 'telecomadmin' ? '' : '（光猫 QoS 要超管，限速走副路由）'));
+    else lines.push('光猫 ' + (r.host || '') + ' 未就绪：' + (r.error || '未配置账号'));
+    if (z.ok) lines.push('副路由 ' + (z.host || '') + '（' + (z.model || 'ZN-AX1800 Pro') + '）：当前在线 ' + (z.online != null ? z.online : '-') + ' 台，WiFi 频段、拉黑/踢下线、限速可用');
+    else lines.push('副路由 ' + (z.host || '') + ' 未就绪：' + (z.error || '未配置账号'));
+    lines.push('最近同步 ' + clock(Math.max(r.at || 0, z.at || 0) || Date.now()));
+    note.textContent = lines.join('；') + '。';
+    const cfg = d.router || {}, zc = d.zteCfg || {};
+    const put = (sel, val) => { const el = $(sel); if (el && document.activeElement !== el) el.value = val; };
+    put('#rHost', cfg.host || '192.168.1.1');
+    put('#rUser', cfg.username || '');
+    put('#zHost', zc.host || '192.168.10.1');
+    put('#zUser', zc.username || '');
+    const rp = $('#rPass'), zp = $('#zPass');
+    if (rp && document.activeElement !== rp) { rp.value = ''; rp.placeholder = cfg.hasPassword ? '已保存，留空不改' : '光猫后台密码'; }
+    if (zp && document.activeElement !== zp) { zp.value = ''; zp.placeholder = zc.hasPassword ? '已保存，留空不改' : '副路由配置密码'; }
+  }
+
+  function isGenericVendor(d) { return !d.vendor || d.vendor === '未知厂商' || d.isRandom || d.vendor.indexOf('随机 MAC') === 0; }
+  function titleOf(d) {
+    if (d.name) return d.name;
+    if (d.hostname) return d.hostname;
+    return isGenericVendor(d) ? '未命名设备' : d.vendor;
+  }
+  function subOf(d) {
+    const t = (TYPES[d.type] || TYPES.other).label;
+    const gen = isGenericVendor(d);
+    const parts = [];
+    if (d.name) {
+      if (d.hostname) parts.push(d.hostname);
+      if (!gen) parts.push(d.vendor);
+      else if (d.isRandom) parts.push('随机 MAC');
+      else if (!d.hostname) parts.push(t);
+      else parts.push(t);
+    } else if (d.hostname) {
+      if (d.type && d.type !== 'other') parts.push(t);
+      if (gen) { if (d.isRandom) parts.push('随机 MAC'); else if (d.type === 'other' || !d.type) parts.push('未知厂商'); }
+      else parts.push(d.vendor);
+    } else if (gen) {
+      parts.push(d.isRandom ? '随机 MAC（隐私地址）' : '未知厂商');
+    } else {
+      parts.push(d.vendor);
+    }
+    return parts.join(' · ') || t;
+  }
+  function card(d) {
+    const unknown = !d.trusted && !d.ignored && !d.isSelf && !d.blocked;
+    const t = TYPES[d.type] || TYPES.other;
+    const editing = view.editing === d.mac;
+    const title = titleOf(d);
+    const sub = subOf(d);
+    const bits = [];
+    if (d.zteBand) bits.push('副路由 ' + d.zteBand);
+    if (d.rssi) bits.push('信号 ' + d.rssi);
+    if (d.rssi && d.rate) bits.push('协商 ' + d.rate);
+    if (d.zteLimitUp || d.zteLimitDown) bits.push('限速 ↑' + fmtKbps(d.zteLimitUp) + ' ↓' + fmtKbps(d.zteLimitDown));
+    const wifi = bits.length ? bits.join(' · ') : '';
+    const limited = !!(d.zteLimitUp || d.zteLimitDown);
+    const seenTxt = d.online ? (d.onlineSince ? '上线于 ' + clock(d.onlineSince) : '在线')
+      : (d.lastSeen ? '最后在线 ' + rel(d.lastSeen) : '光猫记录里有，当前离线');
+    return `<article class="dev ${d.online ? '' : 'off'} ${unknown ? 'unknown' : ''} ${d.blocked ? 'blocked' : ''} ${d.ignored ? 'ignored' : ''}" data-mac="${esc(d.mac)}">
+      <div class="dev-head">
+        <div class="avatar" style="--c:${t.color}" title="${t.label}">${t.icon}</div>
+        <div class="dev-id">
+          <div class="dev-name-row">
+            ${editing
+              ? `<input class="name-input" id="name-input" value="${esc(d.name || '')}" placeholder="给设备起个名字" maxlength="40" autocomplete="off" spellcheck="false">`
+              : `<h3 class="dev-name" title="${d.name ? '双击改名' : '点 ✎ 或双击给它起个名字'}">${esc(title)}</h3>`}
+            ${d.isSelf ? '<span class="tag blue">本机</span>' : ''}
+            ${d.isGateway ? '<span class="tag green">路由器</span>' : ''}
+            ${d.blocked ? '<span class="tag red">已拉黑</span>' : ''}
+            ${d.isNew && !d.trusted && !d.ignored && !d.blocked ? '<span class="tag amber">新设备</span>' : ''}
+          </div>
+          <div class="dev-vendor" title="${esc(sub)}">${esc(sub)}</div>
+        </div>
+        <span class="state ${d.online ? 'on' : 'off'}"><i></i>${d.online ? '在线' : '离线'}</span>
+      </div>
+      <div class="kv-row">
+        <div class="kv"><span class="k">IP</span><code>${esc(d.ip || '—')}</code></div>
+        <div class="kv"><span class="k">MAC</span><code>${esc(d.mac)}</code></div>
+      </div>
+      ${wifi ? `<div class="wifi-meta">${wifi}</div>` : ''}
+      <div class="dev-foot">
+        <span class="seen">${seenTxt}</span>
+        <div class="acts">
+          ${d.ignored
+            ? `<button class="chip" data-act="unignore" title="取消忽略，重新显示">${ICON.eye}<span>取消忽略</span></button>`
+            : `${d.isSelf || d.isGateway
+                ? `<button class="chip on" disabled title="本机 / 路由器默认已信任">${ICON.shield}<span>已信任</span></button>`
+                : `<button class="chip ${d.trusted ? 'on' : 'warm'}" data-act="trust" title="${d.trusted ? '点一下取消信任' : '确认这是家里的设备'}">${ICON.shield}<span>${d.trusted ? '已信任' : '信任'}</span></button>
+                   <button class="chip icon" data-act="ignore" title="忽略这台设备（不再提醒）">${ICON.eyeOff}</button>`}
+             ${d.isSelf || d.isGateway ? '' : (d.blocked
+                ? `<button class="chip bad" data-act="block" title="解除拉黑：从光猫 MAC 黑名单里移除，设备可以重新连 WiFi">${ICON.ban}<span>解封</span></button>`
+                : `<button class="chip" data-act="block" title="拉黑并踢下线：加入光猫 WiFi 黑名单，这台设备之后连不上 WiFi">${ICON.ban}<span>拉黑</span></button>`)}
+             ${d.isGateway ? '' : `<button class="chip ${limited ? 'on' : 'lock'}" data-act="limit" title="${limited ? '已限速，点击修改 / 解除' : '单设备限速（走副路由 QoS）'}">${ICON.lock}<span>${limited ? '限速中' : '限速'}</span></button>`}
+             <button class="chip icon" data-act="rename" title="改名">${ICON.pencil}</button>
+             ${d.isSelf ? '' : `<button class="chip icon danger" data-act="delete" title="从记录里删除">${ICON.trash}</button>`}`}
+        </div>
+      </div>
+    </article>`;
+  }
+
+  function renderGrid(force) {
+    if (view.editing && !force) return;
+    const list = listFor(view.filter);
+    const grid = $('#grid');
+    if (!list.length) {
+      let t = '这里没有设备', s = '换个筛选条件或搜点别的试试';
+      if (view.filter === 'ignored') { t = '没有被忽略的设备'; s = '忽略掉的设备会出现在这里'; }
+      else if (view.filter === 'unknown') { t = '没有陌生设备'; s = '所有没被忽略的设备都已经确认过了'; }
+      else if (view.filter === 'online') { t = '当前没有在线设备'; s = '点右上角「立即扫描」再扫一遍'; }
+      else if (view.filter === 'offline') { t = '没有离线设备'; s = '所有记录过的设备都在线'; }
+      else if (view.q) { t = '没搜到「' + esc(view.q) + '」'; s = '试试 IP、MAC 或厂商名'; }
+      else if (!(view.data && view.data.meta && view.data.meta.lastScan)) { t = '第一次扫描进行中…'; s = '大约 5–8 秒后设备就会出来'; }
+      else { t = '还没有发现任何设备'; s = '点右上角「立即扫描」重新扫一遍'; }
+      grid.innerHTML = `<div class="empty"><b>${t}</b>${s}</div>`;
+      return;
+    }
+    grid.innerHTML = list.map(card).join('');
+  }
+
+  function renderFeed() {
+    const evs = (view.data && view.data.events) || [];
+    const el = $('#feed');
+    if (!evs.length) {
+      el.innerHTML = '<div class="feed-empty">还没有动态。新设备接入、设备上线 / 离线都会记录在这里。</div>';
+      return;
+    }
+    const MAP = { new: ['amber', '新设备接入'], online: ['green', '上线'], offline: ['grey', '离线'] };
+    el.innerHTML = evs.slice(0, 8).map((ev) => {
+      const m = MAP[ev.type] || ['grey', esc(ev.type)];
+      const cur = dev(ev.mac);
+      let nm;
+      if (cur) nm = titleOf(cur);
+      else if (ev.name) nm = ev.name;
+      else if (ev.vendor && ev.vendor.indexOf('随机 MAC') !== 0 && ev.vendor !== '未知厂商') nm = ev.vendor;
+      else nm = '未命名设备（' + String(ev.mac || '').slice(-5) + '）';
+      return `<div class="ev"><i class="dot ${m[0]}"></i><span class="ev-txt"><b>${esc(nm)}</b> ${m[1]}</span><time>${rel(ev.t)}</time></div>`;
+    }).join('');
+  }
+
+  function renderAll() {
+    if (!view.data) return;
+    renderChrome();
+    renderGrid();
+    renderFeed();
+  }
+
+  // ---------- 数据交互 ----------
+  async function api(url, opt) {
+    const r = await fetch(url, opt);
+    let j = null;
+    try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
+    return j;
+  }
+  async function refresh() {
+    try {
+      const data = await api('/api/state');
+      const sig = JSON.stringify(data);
+      if (sig !== view.sig) {
+        view.sig = sig;
+        view.data = data;
+        renderAll();
+      }
+      view.errShown = false;
+    } catch (e) {
+      if (!view.errShown) { view.errShown = true; toast('连不上本地服务，请确认 server.js 还在运行'); }
+    }
+  }
+  async function patchDevice(mac, body) {
+    await api('/api/devices/' + encodeURIComponent(mac), {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    await refresh();
+  }
+  async function pollLoop() {
+    await refresh();
+    setTimeout(pollLoop, (view.data && view.data.scanning) ? 1500 : 4000);
+  }
+
+  // ---------- 改名 ----------
+  function startRename(mac) {
+    if (!dev(mac)) return;
+    view.editing = mac;
+    renderGrid(true);
+    const input = $('#name-input');
+    if (input) { input.focus(); input.select(); }
+  }
+  async function commitRename(save) {
+    const mac = view.editing;
+    if (!mac) return;
+    const input = $('#name-input');
+    const val = save && input ? input.value.trim().slice(0, 40) : null;
+    const cur = dev(mac);
+    view.editing = null;
+    if (save && cur && (cur.name || '') !== val) {
+      try {
+        await patchDevice(mac, { name: val });
+        toast(val ? '已改名为「' + val + '」' : '已清除名称');
+      } catch (e) { toast('改名失败：' + e.message); }
+    }
+    renderAll();
+  }
+
+  // ---------- 事件 ----------
+  $('#grid').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const art = btn.closest('.dev');
+    if (!art) return;
+    const mac = art.dataset.mac;
+    const d = dev(mac);
+    if (!d) return;
+    const act = btn.dataset.act;
+    try {
+      if (act === 'rename') { startRename(mac); return; }
+      if (act === 'block') {
+        const next = !d.blocked;
+        const label = d.name || d.hostname || d.vendor || mac;
+        if (next && !confirm('把「' + label + '」拉黑并踢下线？\n\n会写进光猫的 WiFi 黑名单：这台设备随后会被断开、重连也会被拒绝。\n随时可以在这里点「解封」恢复。')) return;
+        btn.disabled = true;
+        try {
+          const data = await api('/api/devices/' + encodeURIComponent(mac) + '/block', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ blocked: next }),
+          });
+          view.sig = JSON.stringify(data); view.data = data;
+          renderAll();
+          toast(data.notice || (next ? '已拉黑「' + label + '」，踢出 WiFi' : '已解封「' + label + '」，可以重新连 WiFi 了'));
+        } catch (err) { btn.disabled = false; toast('操作失败：' + err.message); }
+        return;
+      }
+      if (act === 'limit') { openLimit(mac); return; }
+      if (act === 'trust') {
+        const next = !d.trusted;
+        await patchDevice(mac, { trusted: next });
+        toast(next ? '已信任「' + (d.name || d.hostname || d.vendor || mac) + '」' : '已取消信任，标回陌生设备');
+      } else if (act === 'ignore') {
+        await patchDevice(mac, { ignored: true });
+        toast('已忽略「' + (d.name || d.hostname || d.vendor || mac) + '」，可在「已忽略」里找回');
+      } else if (act === 'unignore') {
+        await patchDevice(mac, { ignored: false });
+        toast('已恢复显示');
+      } else if (act === 'delete') {
+        if (!confirm('从记录里删除这台设备？\n如果它仍在线，下次扫描会重新出现。')) return;
+        await api('/api/devices/' + encodeURIComponent(mac), { method: 'DELETE' });
+        toast('已删除记录');
+        await refresh();
+      }
+    } catch (err) { toast('操作失败：' + err.message); }
+  });
+  $('#grid').addEventListener('dblclick', (e) => {
+    const name = e.target.closest('.dev-name');
+    if (!name) return;
+    const art = name.closest('.dev');
+    if (art) startRename(art.dataset.mac);
+  });
+  $('#grid').addEventListener('keydown', (e) => {
+    if (e.target.id !== 'name-input') return;
+    if (e.key === 'Enter') { e.preventDefault(); commitRename(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); view.editing = null; renderAll(); }
+  });
+  $('#grid').addEventListener('focusout', (e) => {
+    if (e.target.id === 'name-input' && view.editing) commitRename(true);
+  });
+
+  $('#scanBtn').addEventListener('click', async () => {
+    if (view.data && view.data.scanning) return;
+    if (view.data) { view.data.scanning = true; renderChrome(); }
+    try {
+      const data = await api('/api/scan', { method: 'POST' });
+      view.sig = JSON.stringify(data);
+      view.data = data;
+      renderAll();
+      const n = data.devices.filter((d) => d.online && !d.ignored).length;
+      toast('扫描完成，' + n + ' 台设备在线');
+    } catch (e) {
+      toast('扫描失败：' + e.message);
+      await refresh();
+    }
+  });
+
+  $('#autoToggle').addEventListener('change', async (e) => {
+    try {
+      const data = await api('/api/settings', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ autoScan: e.target.checked }),
+      });
+      view.sig = JSON.stringify(data);
+      view.data = data;
+      renderAll();
+      toast(e.target.checked ? '已开启自动扫描（每 60 秒）' : '已关闭自动扫描');
+    } catch (err) { toast('设置失败：' + err.message); }
+  });
+
+  $('#tabs').addEventListener('click', (e) => {
+    const t = e.target.closest('.tab');
+    if (!t) return;
+    view.filter = t.dataset.tab;
+    renderChrome();
+    renderGrid();
+  });
+  $('#banner').addEventListener('click', (e) => {
+    if (e.target.id !== 'showNewBtn') return;
+    view.filter = 'unknown';
+    view.q = '';
+    $('#search').value = '';
+    renderChrome();
+    renderGrid();
+    $('#grid').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('#search').addEventListener('input', (e) => {
+    view.q = e.target.value;
+    renderGrid();
+  });
+
+  // ---------- 网关联动设置 ----------
+  $('#rSave').addEventListener('click', async () => {
+    const btn = $('#rSave');
+    const main = { host: $('#rHost').value.trim(), username: $('#rUser').value.trim() };
+    const zte = { host: $('#zHost').value.trim(), username: $('#zUser').value.trim() };
+    const mp = $('#rPass').value, zp = $('#zPass').value;
+    if (!main.username && !zte.username) { toast('至少填一台网关的管理账号'); return; }
+    if (mp) main.password = mp;
+    if (zp) zte.password = zp;
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = '连接中…';
+    try {
+      const data = await api('/api/router', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ main, zte }) });
+      view.sig = JSON.stringify(data); view.data = data;
+      renderAll();
+      const r = (data.meta && data.meta.router) || {}, z = (data.meta && data.meta.zte) || {};
+      const st = (name, x) => name + (x.ok ? '已联动' : '失败（' + (x.error || '未配置') + '）');
+      toast('已保存：' + st('光猫', r) + '，' + st('副路由', z));
+    } catch (err) {
+      toast('保存失败：' + err.message);
+    } finally {
+      btn.disabled = false; btn.textContent = label;
+    }
+  });
+
+  // ---------- 限速弹窗（走副路由 QoS） ----------
+  function openLimit(mac) {
+    const d = dev(mac); if (!d) return;
+    const zc = (view.data && view.data.zteCfg) || {};
+    if (!zc.hasPassword) { toast('限速走副路由 ZN-AX1800 Pro，先在下方「网关联动」填副路由账号密码'); return; }
+    view.limitMac = mac;
+    $('#limitTitle').textContent = '限速 · ' + titleOf(d);
+    $('#limitSub').textContent = '通过副路由 ZN-AX1800 Pro 的 QoS 限制这台设备的上网速度（0 = 不限）';
+    $('#limitUp').value = d.zteLimitUp ? (d.zteLimitUp / 1000) : '';
+    $('#limitDown').value = d.zteLimitDown ? (d.zteLimitDown / 1000) : '';
+    $('#limitClear').style.display = (d.zteLimitUp || d.zteLimitDown) ? '' : 'none';
+    $('#limitModal').classList.remove('hidden');
+    setTimeout(() => { const el = $('#limitUp'); if (el) { el.focus(); el.select(); } }, 30);
+  }
+  function closeLimit() { view.limitMac = null; $('#limitModal').classList.add('hidden'); }
+  async function submitLimit(clear) {
+    const mac = view.limitMac; if (!mac || !dev(mac)) return;
+    let upK = 0, downK = 0;
+    if (!clear) {
+      const upM = $('#limitUp').value.trim() === '' ? 0 : Number($('#limitUp').value);
+      const dnM = $('#limitDown').value.trim() === '' ? 0 : Number($('#limitDown').value);
+      if (!isFinite(upM) || !isFinite(dnM) || upM < 0 || dnM < 0 || upM > 1000 || dnM > 1000) { toast('限速填 0–1000 Mbps 之间的数字（0 = 不限）'); return; }
+      upK = Math.round(upM * 1000); downK = Math.round(dnM * 1000);
+      const bad = (v) => v !== 0 && (v < 100 || v > 1000000);
+      if (bad(upK) || bad(downK)) { toast('最小 0.1 Mbps（100 kbps），或填 0 不限'); return; }
+    }
+    const btn = clear ? $('#limitClear') : $('#limitSave');
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = '保存中…';
+    try {
+      const data = await api('/api/devices/' + encodeURIComponent(mac) + '/limit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ upKbps: upK, downKbps: downK }),
+      });
+      closeLimit();
+      view.sig = JSON.stringify(data); view.data = data;
+      renderAll();
+      toast(data.notice || (clear ? '已解除限速' : '已保存限速'));
+    } catch (err) {
+      toast('限速失败：' + err.message);
+    } finally {
+      btn.disabled = false; btn.textContent = label;
+    }
+  }
+  $('#limitCancel').addEventListener('click', closeLimit);
+  $('#limitSave').addEventListener('click', () => submitLimit(false));
+  $('#limitClear').addEventListener('click', () => submitLimit(true));
+  $('#limitModal').addEventListener('click', (e) => { if (e.target.id === 'limitModal') closeLimit(); });
+  $('#limitModal').addEventListener('keydown', (e) => {
+    if (e.target.id !== 'limitUp' && e.target.id !== 'limitDown') return;
+    if (e.key === 'Enter') { e.preventDefault(); submitLimit(false); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeLimit(); }
+  });
+
+  // ---------- 启动 ----------
+  $('#logo').innerHTML = ICON.wifi;
+  $('#scanBtn').innerHTML = ICON.refresh + '<span>立即扫描</span>';
+  pollLoop();
+})();
+</script>
+</body>
+</html>
