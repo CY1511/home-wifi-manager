@@ -23,16 +23,21 @@ const dgram = require('dgram');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 
-const ROOT = __dirname;
+// 单文件 exe（Node SEA）环境：内嵌 index.html / favicon.svg，data 目录放在 exe 旁边
+let sea = null;
+try { sea = require('node:sea'); } catch (e) { /* 非 SEA 环境 */ }
+const IS_SEA = !!(sea && typeof sea.isSea === 'function' && sea.isSea());
+const ROOT = IS_SEA ? path.dirname(process.execPath) : __dirname;
 const VERSION = '1.0.0';
 const DATA_DIR = path.join(ROOT, 'data');
 const PUBLIC_DIR = path.join(ROOT, 'public');
+const SEA_ASSETS = { 'index.html': true, 'favicon.svg': true };
 const STATE_FILE = path.join(DATA_DIR, 'devices.json');
 const OUI_FILE = path.join(DATA_DIR, 'oui.csv');
 const OUI_URL = 'https://standards-oui.ieee.org/oui/oui.csv';
 
 // ---------- 参数 ----------
-const argv = process.argv.slice(2);
+const argv = process.argv.slice(IS_SEA ? 1 : 2);
 function argVal(name, def) {
   const hit = argv.find((a) => a === '--' + name || a.startsWith('--' + name + '='));
   if (!hit) return def;
@@ -41,7 +46,8 @@ function argVal(name, def) {
 }
 const PORT = Number(argVal('port', process.env.PORT || 5175)) || 5175;
 const HOST = String(argVal('host', '127.0.0.1'));
-const AUTO_OPEN = argv.includes('--open');
+// exe 双击时默认打开浏览器；源码方式仍用 --open
+const AUTO_OPEN = argv.includes('--open') || (IS_SEA && !argv.includes('--no-open'));
 const FORCE_SUBNET = argVal('subnet', null);
 
 // ---------- OUI 厂商库 ----------
@@ -920,9 +926,18 @@ const server = http.createServer(async (req, res) => {
     }
     if (p.startsWith('/api/')) return sendJson(res, 404, { error: '接口不存在' });
 
-    // 静态文件
+    // 静态文件（单文件 exe 从内嵌资源取）
     let rel = p === '/' ? '/index.html' : p;
     try { rel = decodeURIComponent(rel); } catch (e) {}
+    if (IS_SEA) {
+      const key = rel.replace(/^\/+/, '');
+      if (!SEA_ASSETS[key]) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('404'); }
+      try {
+        const buf = Buffer.from(sea.getAsset(key));
+        res.writeHead(200, { 'Content-Type': MIME[path.extname(key).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+        return res.end(buf);
+      } catch (e) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('404'); }
+    }
     const file = path.normalize(path.join(PUBLIC_DIR, rel));
     if (!file.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end('forbidden'); }
     fs.readFile(file, (err, buf) => {
@@ -949,12 +964,23 @@ setInterval(() => {
   loadRouterCfg();
   const ouiPromise = loadOui();
   server.on('error', (e) => {
-    if (e.code === 'EADDRINUSE') { console.error(`端口 ${PORT} 已被占用，换一个试试：node server.js --port=${PORT + 1}`); process.exit(1); }
+    if (e.code === 'EADDRINUSE') {
+      const url = `http://${HOST === '0.0.0.0' || HOST === '::' ? '127.0.0.1' : HOST}:${PORT}`;
+      console.error(`端口 ${PORT} 已被占用（可能已经开着一个）：${url}`);
+      if (AUTO_OPEN) {
+        try { spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch (err) {}
+        setTimeout(() => process.exit(1), 900);
+      } else {
+        console.error(`换一个端口：--port=${PORT + 1}`);
+        process.exit(1);
+      }
+    }
     throw e;
   });
   server.listen(PORT, HOST, async () => {
     const url = `http://${HOST === '0.0.0.0' || HOST === '::' ? '127.0.0.1' : HOST}:${PORT}`;
     console.log(`[wifi-home] v${VERSION} 已启动: ${url}`);
+    if (IS_SEA) console.log('[wifi-home] 保持这个窗口开着；关掉窗口 = 停止服务');
     if (HOST !== '127.0.0.1' && HOST !== 'localhost') console.log(`[wifi-home] 注意: 正在监听 ${HOST}，局域网内其他设备也能打开并修改，请只在可信网络使用`);
     await Promise.race([ouiPromise, new Promise((r) => setTimeout(r, 6000))]);
     runScan().catch((e) => console.error('首次扫描失败', e));

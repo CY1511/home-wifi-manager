@@ -1,0 +1,9 @@
+{
+  "main": "server.js",
+  "output": "build/sea-prep.blob",
+  "disableExperimentalSEAWarning": true,
+  "assets": {
+    "index.html": "public/index.html",
+    "favicon.svg": "public/favicon.svg"
+  }
+}
